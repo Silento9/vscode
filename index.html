@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced ZIP File Processor – Black & White Edition</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Full-Featured zip.js Engine (Supports ZipCrypto & AES Encryption) -->
+    <script src="https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.34/dist/zip-full.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: #09090b; background-attachment: fixed; }
+        .glass-card {
+            background: rgba(20, 20, 25, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.7);
+        }
+        .glass-input {
+            background: rgba(10, 10, 12, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #f4f4f5;
+        }
+        .console-bg {
+            background-color: rgba(10, 10, 12, 0.9);
+            color: #f4f4f5;
+            font-family: monospace;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 4px; }
+    </style>
+</head>
+<body class="text-zinc-100 min-h-screen pb-12 font-sans antialiased">
+
+    <!-- HEADER SECTION -->
+    <div class="glass-card text-center py-8 px-4 shadow-2xl relative mb-6 border-t-0 border-x-0 rounded-b-2xl">
+        <div class="absolute top-4 right-4">
+            <button onclick="toggleThemeAccent()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs px-3 py-1.5 rounded-xl border border-zinc-700 transition flex items-center gap-1">
+                <i class="fas fa-palette"></i> 
+            </button>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-extrabold flex items-center justify-center gap-3 text-white" id="mainTitle">
+            <i class="fas fa-arrows-rotate animate-spin-slow"></i> Mega ZIP Multi-Replacer Pro
+        </h1>
+        <p class="text-xs text-zinc-400 mt-2 tracking-wide uppercase font-medium">Full AES-256 & Protected ZIP Engine</p>
+    </div>
+
+    <!-- MAIN BODY LAYOUT -->
+    <div class="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- SIDEBAR: FILE EXPLORER -->
+        <div id="fileExplorerWrapper" class="hidden lg:col-span-4 space-y-6">
+            <div class="glass-card rounded-2xl p-5 shadow-xl h-[670px] flex flex-col">
+                <div class="flex justify-between items-center mb-4 border-b border-zinc-800 pb-2">
+                    <h2 class="text-sm font-bold tracking-wide uppercase text-white flex items-center gap-2">
+                        <i class="fas fa-folder-tree"></i> ZIP Structure
+                    </h2>
+                    <span id="fileCountBadge" class="bg-zinc-800 text-zinc-300 text-xs px-2.5 py-0.5 rounded-full border border-zinc-700">0</span>
+                </div>
+                <div id="fileTreeContainer" class="flex-1 overflow-y-auto text-xs font-mono space-y-1.5 pr-1 text-zinc-300 select-none">
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN ACTIVE CONTROLS PANEL -->
+        <div id="mainContentPanel" class="col-span-1 lg:col-span-12 space-y-6 transition-all duration-300">
+            
+            <!-- STEP 1: UPLOAD & PASSWORD INPUT -->
+            <div class="glass-card rounded-2xl p-5 shadow-xl space-y-4">
+                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fas fa-file-archive"></i> 1. Upload ZIP File
+                </h2>
+                
+                <div class="border border-dashed border-zinc-700 rounded-xl p-8 text-center bg-zinc-900/[0.2] hover:bg-zinc-900/[0.5] transition cursor-pointer relative">
+                    <input type="file" id="zipInput" accept=".zip" class="absolute inset-0 opacity-0 cursor-pointer">
+                    <i class="fas fa-cloud-upload-alt text-4xl text-zinc-500 mb-2" id="uploadIcon"></i>
+                    <p class="font-medium text-zinc-200" id="uploadText">Drag & Drop your project ZIP here</p>
+                    <p class="text-xs text-zinc-500 mt-1">Supports standard and AES Encrypted ZIP files</p>
+                </div>
+
+                <div class="pt-2 border-t border-zinc-800/60">
+                    <label class="block text-xs font-medium text-zinc-400 mb-1.5 flex items-center gap-1.5">
+                        <i class="fas fa-key text-amber-400"></i> ZIP Password (Pehele yahan likhein agar ZIP password-protected hai):
+                    </label>
+                    <input type="password" id="manualZipPassword" class="w-full glass-input rounded-xl px-4 py-2 text-xs font-mono focus:outline-none border-zinc-700 focus:border-zinc-400" placeholder="Enter password here before selecting file...">
+                </div>
+            </div>
+
+            <!-- STEP 2: CONFIGURE RULES -->
+            <div class="glass-card rounded-2xl p-5 shadow-xl">
+                <h2 class="text-base font-bold text-white flex items-center gap-2 mb-4">
+                    <i class="fas fa-list-check"></i> 2. Replace Rules Configuration
+                </h2>
+                
+                <div class="overflow-x-auto rounded-xl border border-zinc-800 bg-black/40">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-zinc-900/80 text-zinc-300 font-semibold uppercase tracking-wider">
+                            <tr>
+                                <th class="p-3">Old String Target</th>
+                                <th class="p-3">New Replacement Data</th>
+                                <th class="p-3 w-16 text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rulesTableBody">
+                            <tr class="border-t border-zinc-800">
+                                <td class="p-2"><input type="text" class="old-input w-full glass-input rounded-lg px-3 py-2 font-mono" placeholder="Paste old text here..."></td>
+                                <td class="p-2"><input type="text" class="new-input w-full glass-input rounded-lg px-3 py-2 font-mono" placeholder="Paste new text here..."></td>
+                                <td class="p-2 text-center"><button onclick="this.closest('tr').remove(); updateCounts();" class="text-zinc-400 hover:text-zinc-200 transition"><i class="fas fa-trash-can"></i></button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex flex-wrap gap-2 mt-4">
+                    <button onclick="addNewRuleRow()" class="bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs px-3 py-2 rounded-lg border border-zinc-700 font-medium transition flex items-center gap-1.5"><i class="fas fa-plus"></i> Add New Rule</button>
+                    <button onclick="clearAllRules()" class="bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs px-3 py-2 rounded-lg border border-zinc-700 font-medium transition flex items-center gap-1.5"><i class="fas fa-eraser"></i> Clear All</button>
+                    <button onclick="applyPreset('domain')" class="bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs px-3 py-2 rounded-lg border border-zinc-700 transition flex items-center gap-1.5"><i class="fas fa-globe"></i> Domain Preset</button>
+                    <button onclick="applyPreset('year')" class="bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs px-3 py-2 rounded-lg border border-zinc-700 transition flex items-center gap-1.5"><i class="fas fa-calendar"></i> 2026 Preset</button>
+                </div>
+            </div>
+
+            <!-- STEP 3: EXECUTION -->
+            <div class="glass-card rounded-2xl p-5 shadow-xl">
+                <h2 class="text-base font-bold text-white flex items-center gap-2 mb-4">
+                    <i class="fas fa-gears"></i> 3. Process Execution & Export
+                </h2>
+
+                <div class="flex flex-wrap gap-3">
+                    <button id="startBtn" onclick="startProcessing()" class="bg-white text-black font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-xl shadow-lg hover:bg-zinc-200 transition flex items-center gap-2">
+                        <i class="fas fa-bolt"></i> Start Replacing & Download
+                    </button>
+                    <button onclick="resetAll()" class="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-semibold text-xs uppercase px-5 py-2.5 rounded-xl border border-zinc-700 transition flex items-center gap-1.5">
+                        <i class="fas fa-rotate-left"></i> Reset Dashboard
+                    </button>
+                </div>
+
+                <!-- Progress tracking bar -->
+                <div class="mt-4">
+                    <div class="w-full bg-black/50 h-2 rounded-full overflow-hidden border border-zinc-800">
+                        <div id="progressBar" class="bg-zinc-400 h-full w-0 transition-all duration-300"></div>
+                    </div>
+                    <div class="flex justify-between text-[11px] text-zinc-500 mt-1.5 font-mono">
+                        <span id="processStatus">Core Engine Status: Idle</span>
+                        <span id="progressPercent">0%</span>
+                    </div>
+                </div>
+
+                <!-- Options Row -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs mt-4 pt-4 border-t border-zinc-800 text-zinc-400">
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="optCase" checked class="rounded border-zinc-700 text-zinc-200 focus:ring-0 bg-transparent"> Case Sensitive</label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="optBinary" checked class="rounded border-zinc-700 text-zinc-200 focus:ring-0 bg-transparent"> Filter Binaries</label>
+                    <div class="col-span-2 text-right text-zinc-500 font-mono">Active rules: <span id="metricRules" class="text-white">1</span></div>
+                </div>
+            </div>
+
+            <!-- STEP 4: DIAGNOSTICS LOGS -->
+            <div class="glass-card rounded-2xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fas fa-terminal"></i> Console Output Stream
+                    </h2>
+                    <button onclick="clearLogs()" class="text-[11px] bg-zinc-900 hover:bg-zinc-800 text-zinc-400 px-2.5 py-1 rounded-md border border-zinc-700 transition">Clear</button>
+                </div>
+
+                <div id="consoleLogs" class="console-bg rounded-xl p-4 text-[11px] h-32 overflow-y-auto space-y-1 shadow-inner leading-relaxed font-mono">
+                    <div class="text-zinc-500">[System initialization complete.] Ready for ZIP file...</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- CORE FUNCTIONAL SCRIPT -->
+    <script>
+        // Disable web workers to prevent hosting CORS crashes
+        if (typeof zip !== 'undefined') {
+            zip.configure({ useWebWorkers: false });
+        }
+
+        let rawBlob = null;
+        let zipEntries = [];
+        let activePassword = null;
+        let originalFileName = "archive.zip";
+        let currentTheme = "white";
+
+        function getTimestamp() {
+            const now = new Date();
+            return `[${now.toLocaleTimeString()}]`;
+        }
+
+        function addLog(text, type = 'info') {
+            const box = document.getElementById('consoleLogs');
+            const row = document.createElement('div');
+            if(type === 'success') row.className = "text-emerald-400 font-bold";
+            else if(type === 'warning') row.className = "text-amber-400 italic";
+            else if(type === 'error') row.className = "text-red-400";
+            else row.className = "text-zinc-300/80";
+            row.innerText = `${getTimestamp()} ${text}`;
+            box.appendChild(row);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function addNewRuleRow() {
+            const tbody = document.getElementById('rulesTableBody');
+            const tr = document.createElement('tr');
+            tr.className = "border-t border-zinc-800";
+            tr.innerHTML = `
+                <td class="p-2"><input type="text" class="old-input w-full glass-input rounded-lg px-3 py-2 font-mono" placeholder="Paste old text here..."></td>
+                <td class="p-2"><input type="text" class="new-input w-full glass-input rounded-lg px-3 py-2 font-mono" placeholder="Paste new text here..."></td>
+                <td class="p-2 text-center"><button onclick="this.closest('tr').remove(); updateCounts();" class="text-zinc-500 hover:text-zinc-300 transition"><i class="fas fa-trash-can"></i></button></td>
+            `;
+            tbody.appendChild(tr);
+            updateCounts();
+        }
+
+        function clearAllRules() {
+            document.getElementById('rulesTableBody').innerHTML = '';
+            updateCounts();
+        }
+
+        function updateCounts() {
+            document.getElementById('metricRules').innerText = document.querySelectorAll('#rulesTableBody tr').length;
+        }
+
+        function applyPreset(type) {
+            clearAllRules();
+            addNewRuleRow();
+            const inputs = document.querySelectorAll('#rulesTableBody tr:last-child input');
+            if(type === 'domain') { inputs[0].value = "old-domain.com"; inputs[1].value = "new-domain.com"; }
+            if(type === 'year') { inputs[0].value = "2025"; inputs[1].value = "2026"; }
+            updateCounts();
+        }
+
+        document.getElementById('zipInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+
+            rawBlob = file;
+            originalFileName = file.name;
+            document.getElementById('uploadText').innerText = `${file.name} Loaded [ ${(file.size/(1024*1024)).toFixed(2)} MB ]`;
+            addLog(`Reading Archive File: ${file.name}`);
+
+            await parseZipWithPass();
+        });
+
+        async function parseZipWithPass() {
+            activePassword = document.getElementById('manualZipPassword').value.trim() || null;
+            
+            try {
+                let zipReader = new zip.ZipReader(new zip.BlobReader(rawBlob), { password: activePassword });
+                zipEntries = await zipReader.getEntries();
+
+                // Check encrypted state
+                let isEncrypted = zipEntries.some(entry => entry.encrypted);
+
+                if (isEncrypted && !activePassword) {
+                    addLog(`Password protected file detected! Prompting...`, 'warning');
+                    let pwd = prompt("Is ZIP file me password laga hai. Kripya password daalein:");
+                    if (pwd) {
+                        document.getElementById('manualZipPassword').value = pwd;
+                        await zipReader.close();
+                        await parseZipWithPass();
+                        return;
+                    } else {
+                        addLog(`Password prompt cancelled.`, 'error');
+                        await zipReader.close();
+                        return;
+                    }
+                }
+
+                // Verify decryption with a test read
+                if (isEncrypted && activePassword) {
+                    try {
+                        let sampleFile = zipEntries.find(e => !e.directory);
+                        if (sampleFile) {
+                            await sampleFile.getData(new zip.TextWriter());
+                        }
+                    } catch (e) {
+                        addLog(`Incorrect password! Unlock failed.`, 'error');
+                        alert("Galat Password! Sahi password daalein.");
+                        await zipReader.close();
+                        return;
+                    }
+                }
+
+                addLog(`Success! Encrypted ZIP unlocked & loaded.`, 'success');
+                renderFileTree(zipEntries);
+                
+                document.getElementById('fileExplorerWrapper').classList.remove('hidden');
+                const mainPanel = document.getElementById('mainContentPanel');
+                mainPanel.classList.remove('lg:col-span-12');
+                mainPanel.classList.add('lg:col-span-8');
+
+                await zipReader.close();
+
+            } catch (err) {
+                addLog(`Error loading archive: ${err.message}`, 'error');
+            }
+        }
+
+        function renderFileTree(entries) {
+            const container = document.getElementById('fileTreeContainer');
+            container.innerHTML = '';
+            
+            let treeData = {};
+            let fileCounter = 0;
+
+            entries.forEach(entry => {
+                if(!entry.directory) {
+                    fileCounter++;
+                    let parts = entry.filename.split('/');
+                    let currentLevel = treeData;
+                    
+                    parts.forEach((part, i) => {
+                        if(!currentLevel[part]) {
+                            currentLevel[part] = (i === parts.length - 1) ? null : {};
+                        }
+                        currentLevel = currentLevel[part];
+                    });
+                }
+            });
+
+            document.getElementById('fileCountBadge').innerText = fileCounter;
+
+            function buildHtmlTree(obj, parentElement, depth = 0) {
+                for (let key in obj) {
+                    const row = document.createElement('div');
+                    row.style.paddingLeft = `${depth * 14}px`;
+                    row.className = "flex items-center gap-1.5 py-0.5 truncate tracking-wide hover:text-white transition cursor-default";
+                    
+                    if (obj[key] === null) {
+                        row.innerHTML = `<i class="far fa-file-code text-zinc-400 text-xs"></i> <span>${key}</span>`;
+                    } else {
+                        row.innerHTML = `<i class="fas fa-folder text-zinc-500 text-xs"></i> <span class="font-bold text-zinc-300">${key}/</span>`;
+                        parentElement.appendChild(row);
+                        buildHtmlTree(obj[key], parentElement, depth + 1);
+                        continue;
+                    }
+                    parentElement.appendChild(row);
+                }
+            }
+            buildHtmlTree(treeData, container);
+        }
+
+        async function startProcessing() {
+            if(!rawBlob || zipEntries.length === 0) {
+                alert("Please drop or choose a correct target ZIP archive!");
+                return;
+            }
+
+            const rows = document.querySelectorAll('#rulesTableBody tr');
+            if(rows.length === 0) { alert("Configure text replacement matrices first!"); return; }
+
+            let rules = [];
+            rows.forEach(r => {
+                let oldVal = r.querySelector('.old-input').value;
+                let newVal = r.querySelector('.new-input').value;
+                if(oldVal) rules.push({ oldVal, newVal });
+            });
+
+            if(rules.length === 0) {
+                alert("Please fill at least one replacement rule!");
+                return;
+            }
+
+            addLog("Decrypting & processing archive sequence...", 'warning');
+            document.getElementById('progressBar').style.width = "30%";
+            document.getElementById('progressPercent').innerText = "30%";
+            document.getElementById('processStatus').innerText = "Status: Reading files...";
+
+            const caseSensitive = document.getElementById('optCase').checked;
+            const skipBinary = document.getElementById('optBinary').checked;
+
+            try {
+                const zipReader = new zip.ZipReader(new zip.BlobReader(rawBlob), { password: activePassword });
+                const entries = await zipReader.getEntries();
+
+                const blobWriter = new zip.BlobWriter("application/zip");
+                // Output ZIP file is packed back cleanly
+                const zipWriter = new zip.ZipWriter(blobWriter);
+
+                let processedCount = 0;
+                const total = entries.length;
+
+                for (let entry of entries) {
+                    if (entry.directory) {
+                        await zipWriter.add(entry.filename, null, { directory: true });
+                        continue;
+                    }
+
+                    const isBinary = /\.(png|jpg|jpeg|gif|ico|zip|rar|tar|gz|mp4|mp3|exe|pdf|woff|ttf)$/i.test(entry.filename);
+                    
+                    if (skipBinary && isBinary) {
+                        const blob = await entry.getData(new zip.BlobWriter());
+                        await zipWriter.add(entry.filename, new zip.BlobReader(blob));
+                    } else {
+                        try {
+                            let text = await entry.getData(new zip.TextWriter());
+                            let isModified = false;
+
+                            rules.forEach(rule => {
+                                let esc = rule.oldVal.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+                                let rx = new RegExp(esc, caseSensitive ? 'g' : 'gi');
+                                if (rx.test(text)) {
+                                    text = text.replace(rx, rule.newVal);
+                                    isModified = true;
+                                }
+                            });
+
+                            if (isModified) {
+                                addLog(`Target modified inside: ${entry.filename}`, 'success');
+                            }
+
+                            await zipWriter.add(entry.filename, new zip.TextReader(text));
+                        } catch (e) {
+                            const blob = await entry.getData(new zip.BlobWriter());
+                            await zipWriter.add(entry.filename, new zip.BlobReader(blob));
+                        }
+                    }
+
+                    processedCount++;
+                    let currentPercent = Math.round((processedCount / total) * 60) + 30;
+                    document.getElementById('progressBar').style.width = currentPercent + "%";
+                    document.getElementById('progressPercent').innerText = currentPercent + "%";
+                }
+
+                await zipReader.close();
+
+                document.getElementById('processStatus').innerText = "Status: Re-compressing & Saving...";
+                addLog("Compiling modified output ZIP...", 'info');
+                
+                const finalBlob = await zipWriter.close();
+
+                document.getElementById('progressBar').style.width = "100%";
+                document.getElementById('progressPercent').innerText = "100%";
+                document.getElementById('processStatus').innerText = "Status: Complete!";
+                addLog(`Done! Package generated. Download started.`, 'success');
+
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(finalBlob);
+                link.download = "processed_" + originalFileName;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+            } catch (err) {
+                addLog(`Execution Error: ${err.message}`, 'error');
+                alert("Processing Error: " + err.message);
+            }
+        }
+
+        function clearLogs() {
+            document.getElementById('consoleLogs').innerHTML = `<div class="text-zinc-500">[Buffer flushed.] Diagnostics line ready.</div>`;
+        }
+
+        function resetAll() {
+            rawBlob = null;
+            zipEntries = [];
+            activePassword = null;
+            document.getElementById('zipInput').value = '';
+            document.getElementById('manualZipPassword').value = '';
+            document.getElementById('uploadText').innerText = "Drag & Drop your project ZIP here";
+            document.getElementById('fileTreeContainer').innerHTML = '';
+            document.getElementById('fileExplorerWrapper').classList.add('hidden');
+            
+            const mainPanel = document.getElementById('mainContentPanel');
+            mainPanel.classList.remove('lg:col-span-8');
+            mainPanel.classList.add('lg:col-span-12');
+            
+            document.getElementById('progressBar').style.width = "0%";
+            document.getElementById('progressPercent').innerText = "0%";
+            document.getElementById('processStatus').innerText = "Core Engine Status: Idle";
+            clearAllRules();
+            addNewRuleRow();
+            addLog("Reset complete. Parameters initialized.");
+        }
+
+        function toggleThemeAccent() {
+            const title = document.getElementById('mainTitle');
+            const uploadIcon = document.getElementById('uploadIcon');
+            const startBtn = document.getElementById('startBtn');
+            const progressBar = document.getElementById('progressBar');
+
+            if (currentTheme === "white") {
+                currentTheme = "blue";
+                title.style.color = "#38bdf8";
+                uploadIcon.style.color = "#38bdf8";
+                progressBar.style.background = "#38bdf8";
+                startBtn.style.background = "#0284c7";
+                startBtn.style.color = "#ffffff";
+                addLog("Theme switched to: Neon Blue", 'info');
+            } else {
+                currentTheme = "white";
+                title.style.color = "#ffffff";
+                uploadIcon.style.color = "#a1a1aa";
+                progressBar.style.background = "#a1a1aa";
+                startBtn.style.background = "#ffffff";
+                startBtn.style.color = "#000000";
+                addLog("Theme switched to: Pure White", 'info');
+            }
+        }
+    </script>
+</body>
+</html>
